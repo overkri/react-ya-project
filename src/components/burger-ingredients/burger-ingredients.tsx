@@ -1,156 +1,216 @@
-import {
-  CheckMarkIcon,
-  Counter,
-  CurrencyIcon,
-  Tab,
-} from '@krgaa/react-developer-burger-ui-components';
-import { type ReactElement, useState } from 'react';
+import { Counter, CurrencyIcon, Tab } from '@krgaa/react-developer-burger-ui-components';
+import { useRef, useState } from 'react';
+import { useDrag } from 'react-dnd';
+import { useDispatch, useSelector } from 'react-redux';
 
-import type { TConstructorItem, TIngredient } from '@utils/types';
+import { addIngredient, selectIngredientCounts } from '@services/constructor/slice';
+import { setSelectedIngredient } from '@services/ingredient-details/slice';
+import { INGREDIENT_DRAG_TYPE } from '@utils/dnd';
+
+import type { AppDispatch } from '@services/store';
+import type { TIngredientDragItem } from '@utils/dnd';
+import type { TIngredient, TIngredientType } from '@utils/types';
+import type { ReactElement } from 'react';
 
 import styles from './burger-ingredients.module.css';
 
 type TBurgerIngredientsProps = {
   ingredients: TIngredient[];
-  onAddIngredient: (ingredient: TIngredient) => void;
-  onOpenIngredient: (ingredient: TIngredient) => void;
-  constructorItems: TConstructorItem[];
+};
+
+type TIngredientGroup = {
+  title: string;
+  type: TIngredientType;
 };
 
 type TIngredientGroupProps = {
   ingredients: TIngredient[];
-  groupName: string;
-  onAddIngredient: (ingredient: TIngredient) => void;
-  onOpenIngredient: (ingredient: TIngredient) => void;
-  constructorItems: TConstructorItem[];
+  groupName: TIngredientType;
+  counts: Record<string, number>;
+  onSelectIngredient: (ingredient: TIngredient) => void;
 };
+
+type TIngredientCardProps = {
+  ingredient: TIngredient;
+  count: number;
+  onSelect: (ingredient: TIngredient) => void;
+};
+
+const INGREDIENT_GROUPS: TIngredientGroup[] = [
+  { title: 'Булки', type: 'bun' },
+  { title: 'Соусы', type: 'sauce' },
+  { title: 'Начинки', type: 'main' },
+];
+
+function IngredientCard({
+  ingredient,
+  count,
+  onSelect,
+}: Readonly<TIngredientCardProps>): ReactElement {
+  const [{ isDragging }, dragRef] = useDrag<
+    TIngredientDragItem,
+    void,
+    { isDragging: boolean }
+  >(
+    () => ({
+      type: INGREDIENT_DRAG_TYPE,
+      item: { ingredient },
+      collect: (monitor): { isDragging: boolean } => ({
+        isDragging: monitor.isDragging(),
+      }),
+    }),
+    [ingredient]
+  );
+
+  return (
+    <li
+      className={[styles.element, isDragging ? styles.element_dragging : ''].join(' ')}
+    >
+      <div className={styles.image_wrapper}>
+        <button
+          ref={dragRef}
+          className={styles.image_button}
+          type="button"
+          onClick={() => onSelect(ingredient)}
+          aria-label={ingredient.name}
+        >
+          <img src={ingredient.image} alt={ingredient.name} draggable={false} />
+        </button>
+        {count > 0 && <Counter count={count} />}
+      </div>
+      <div
+        className={['text text_type_digits-default', styles.sole_ingredient].join(' ')}
+      >
+        {ingredient.price}
+        <CurrencyIcon type="primary" />
+      </div>
+      {ingredient.name}
+    </li>
+  );
+}
 
 function IngredientGroup({
   ingredients,
   groupName,
-  onAddIngredient,
-  onOpenIngredient,
-  constructorItems,
+  counts,
+  onSelectIngredient,
 }: Readonly<TIngredientGroupProps>): ReactElement {
-  const handleIngredientClick = (ingredient: TIngredient): void => {
-    onAddIngredient(ingredient);
-    onOpenIngredient(ingredient);
-  };
-
   return (
     <ul className={[styles.pair, styles.burger_ingredients].join(' ')}>
       {ingredients
         .filter((ingredient) => ingredient.type === groupName)
-        .map((ingredient) => {
-          const count = constructorItems.filter(
-            (constructorItem) => constructorItem.ingredient._id === ingredient._id
-          ).length;
-          const isSelected = count > 0;
-
-          return (
-            <li key={ingredient._id} className={styles.element}>
-              <div className={styles.image_wrapper}>
-                <button
-                  className={styles.image_button}
-                  type="button"
-                  onClick={() => handleIngredientClick(ingredient)}
-                  aria-label={ingredient.name}
-                >
-                  <img src={ingredient.image} alt={ingredient.name} />
-                </button>
-                {ingredient.type === 'bun' && isSelected && (
-                  <span
-                    className={styles.selectedMark}
-                    role="img"
-                    aria-label="Булка выбрана"
-                  >
-                    <CheckMarkIcon type="primary" />
-                  </span>
-                )}
-                {ingredient.type !== 'bun' && isSelected && <Counter count={count} />}
-              </div>
-              <div
-                className={[
-                  'text text_type_digits-default',
-                  styles.sole_ingredient,
-                ].join(' ')}
-              >
-                {ingredient.price}
-                <CurrencyIcon type="primary" />
-              </div>
-              {ingredient.name}
-            </li>
-          );
-        })}
+        .map((ingredient) => (
+          <IngredientCard
+            key={ingredient._id}
+            ingredient={ingredient}
+            count={counts[ingredient._id] ?? 0}
+            onSelect={onSelectIngredient}
+          />
+        ))}
     </ul>
   );
 }
 
 export const BurgerIngredients = ({
   ingredients,
-  onAddIngredient,
-  onOpenIngredient,
-  constructorItems,
 }: TBurgerIngredientsProps): React.JSX.Element => {
-  const [activeTab, setActiveTab] = useState('bun');
-  const groups = [
-    { title: 'Булки', type: 'bun' },
-    { title: 'Соусы', type: 'sauce' },
-    { title: 'Начинки', type: 'main' },
-  ];
+  const dispatch = useDispatch<AppDispatch>();
+  const counts = useSelector(selectIngredientCounts);
+  const [activeTab, setActiveTab] = useState<TIngredientType>('bun');
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const headingRefs = useRef<
+    Partial<Record<TIngredientType, HTMLHeadingElement | null>>
+  >({});
+
+  const handleSelectIngredient = (ingredient: TIngredient): void => {
+    dispatch(addIngredient(ingredient));
+    dispatch(setSelectedIngredient(ingredient));
+  };
+
+  const handleScroll = (): void => {
+    const scrollArea = scrollAreaRef.current;
+
+    if (!scrollArea) {
+      return;
+    }
+
+    const containerTop = scrollArea.getBoundingClientRect().top;
+    let closestType: TIngredientType = INGREDIENT_GROUPS[0].type;
+    let closestDistance = Number.POSITIVE_INFINITY;
+
+    INGREDIENT_GROUPS.forEach(({ type }) => {
+      const heading = headingRefs.current[type];
+
+      if (!heading) {
+        return;
+      }
+
+      const distance = Math.abs(heading.getBoundingClientRect().top - containerTop);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestType = type;
+      }
+    });
+
+    setActiveTab(closestType);
+  };
+
+  const handleTabClick = (type: TIngredientType): void => {
+    setActiveTab(type);
+
+    const scrollArea = scrollAreaRef.current;
+    const heading = headingRefs.current[type];
+
+    if (!scrollArea || !heading) {
+      return;
+    }
+
+    const containerTop = scrollArea.getBoundingClientRect().top;
+    const headingTop = heading.getBoundingClientRect().top;
+
+    scrollArea.scrollTo({
+      top: scrollArea.scrollTop + headingTop - containerTop,
+      behavior: 'smooth',
+    });
+  };
 
   return (
     <section className={styles.burger_ingredients}>
       <nav className={styles.panel}>
         <ul className={styles.menu}>
-          <li className={styles.menu_item}>
-            <Tab
-              value="bun"
-              active={activeTab === 'bun'}
-              onClick={() => {
-                setActiveTab('bun');
-                document.getElementById('bun')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              Булки
-            </Tab>
-          </li>
-          <li className={styles.menu_item}>
-            <Tab
-              value="sauce"
-              active={activeTab === 'sauce'}
-              onClick={() => {
-                setActiveTab('sauce');
-                document.getElementById('sauce')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              Соусы
-            </Tab>
-          </li>
-          <li className={styles.menu_item}>
-            <Tab
-              value="main"
-              active={activeTab === 'main'}
-              onClick={() => {
-                setActiveTab('main');
-                document.getElementById('main')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              Начинки
-            </Tab>
-          </li>
+          {INGREDIENT_GROUPS.map((group) => (
+            <li key={group.type} className={styles.menu_item}>
+              <Tab
+                value={group.type}
+                active={activeTab === group.type}
+                onClick={() => handleTabClick(group.type)}
+              >
+                {group.title}
+              </Tab>
+            </li>
+          ))}
         </ul>
       </nav>
-      <div className={`${styles.scroll_area} custom-scroll`}>
-        {groups.map((group) => (
+      <div
+        ref={scrollAreaRef}
+        className={`${styles.scroll_area} custom-scroll`}
+        onScroll={handleScroll}
+      >
+        {INGREDIENT_GROUPS.map((group) => (
           <section key={group.type} id={group.type}>
-            <h2>{group.title}</h2>
+            <h2
+              ref={(node) => {
+                headingRefs.current[group.type] = node;
+              }}
+            >
+              {group.title}
+            </h2>
             <IngredientGroup
               ingredients={ingredients}
               groupName={group.type}
-              onAddIngredient={onAddIngredient}
-              onOpenIngredient={onOpenIngredient}
-              constructorItems={constructorItems}
+              counts={counts}
+              onSelectIngredient={handleSelectIngredient}
             />
           </section>
         ))}
