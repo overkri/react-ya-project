@@ -1,5 +1,5 @@
 import { Preloader } from '@krgaa/react-developer-burger-ui-components';
-import { useState } from 'react';
+import { useEffect } from 'react';
 
 import { AppHeader } from '@components/app-header/app-header';
 import { BurgerConstructor } from '@components/burger-constructor/burger-constructor';
@@ -7,45 +7,47 @@ import { BurgerIngredients } from '@components/burger-ingredients/burger-ingredi
 import { IngredientDetails } from '@components/ingredient-details/ingredient-details';
 import { Modal } from '@components/modal/modal';
 import { OrderDetails } from '@components/order-details/order-details';
-import useIngredients from '@utils/use-ingredients.tsx';
-
-import type { TConstructorItem, TIngredient } from '@utils/types.ts';
+import { useAppDispatch, useAppSelector } from '@hooks/redux';
+import {
+  clearSelectedIngredient,
+  selectSelectedIngredient,
+} from '@services/ingredient-details/slice';
+import { fetchIngredients } from '@services/ingredients/actions';
+import {
+  selectIngredientsError,
+  selectIngredientsLoading,
+} from '@services/ingredients/slice';
+import {
+  clearOrder,
+  selectOrderError,
+  selectOrderLoading,
+  selectOrderNumber,
+} from '@services/order/slice';
 
 import styles from './app.module.css';
 
-type TOrderModal = 'details' | 'error' | null;
-
 export const App = (): React.JSX.Element => {
-  const { ingredients, isLoading, error } = useIngredients();
-  const [constructorItems, setConstructorItems] = useState<TConstructorItem[]>([]);
-  const [selectedIngredient, setSelectedIngredient] = useState<TIngredient | null>(null);
-  const [orderModal, setOrderModal] = useState<TOrderModal>(null);
+  const dispatch = useAppDispatch();
+  const isLoading = useAppSelector(selectIngredientsLoading);
+  const ingredientsError = useAppSelector(selectIngredientsError);
+  const selectedIngredient = useAppSelector(selectSelectedIngredient);
+  const orderNumber = useAppSelector(selectOrderNumber);
+  const isOrderLoading = useAppSelector(selectOrderLoading);
+  const orderError = useAppSelector(selectOrderError);
 
-  const handleAddIngredient = (ingredient: TIngredient): void => {
-    setConstructorItems((prev) => addIngredient(ingredient, prev));
-  };
-
-  const handleRemoveItem = (id: string): void => {
-    setConstructorItems((prev) => removeItem(id, prev));
-  };
-
-  const handleOpenIngredient = (ingredient: TIngredient): void => {
-    setSelectedIngredient(ingredient);
-  };
+  useEffect(() => {
+    void dispatch(fetchIngredients());
+  }, [dispatch]);
 
   const handleCloseIngredient = (): void => {
-    setSelectedIngredient(null);
-  };
-
-  const handleOpenOrder = (): void => {
-    const hasBun = constructorItems.some((item) => item.ingredient.type === 'bun');
-
-    setOrderModal(hasBun ? 'details' : 'error');
+    dispatch(clearSelectedIngredient());
   };
 
   const handleCloseOrder = (): void => {
-    setOrderModal(null);
+    dispatch(clearOrder());
   };
+
+  const isOrderModalOpen = isOrderLoading || orderNumber !== null || orderError !== null;
 
   return (
     <div className={styles.app}>
@@ -56,21 +58,12 @@ export const App = (): React.JSX.Element => {
       <main className={`${styles.main} pl-5 pr-5`}>
         {isLoading ? (
           <Preloader />
-        ) : error ? (
-          <p>{error}</p>
+        ) : ingredientsError ? (
+          <p>{ingredientsError}</p>
         ) : (
           <>
-            <BurgerIngredients
-              ingredients={ingredients}
-              onAddIngredient={handleAddIngredient}
-              onOpenIngredient={handleOpenIngredient}
-              constructorItems={constructorItems}
-            />
-            <BurgerConstructor
-              items={constructorItems}
-              onRemove={handleRemoveItem}
-              onOpenOrder={handleOpenOrder}
-            />
+            <BurgerIngredients />
+            <BurgerConstructor />
           </>
         )}
       </main>
@@ -79,63 +72,19 @@ export const App = (): React.JSX.Element => {
           <IngredientDetails ingredient={selectedIngredient} />
         </Modal>
       )}
-      {orderModal === 'details' && (
-        <Modal onClose={handleCloseOrder}>
-          <OrderDetails />
-        </Modal>
-      )}
-      {orderModal === 'error' && (
-        <Modal title="Ошибка" onClose={handleCloseOrder}>
-          <p className="text text_type_main-default">Вы не выбрали булку</p>
+      {isOrderModalOpen && (
+        <Modal title={orderError ? 'Ошибка' : undefined} onClose={handleCloseOrder}>
+          {isOrderLoading ? (
+            <Preloader />
+          ) : orderError ? (
+            <p className="text text_type_main-default">{orderError}</p>
+          ) : orderNumber !== null ? (
+            <OrderDetails orderNumber={orderNumber} />
+          ) : null}
         </Modal>
       )}
     </div>
   );
 };
-
-function addIngredient(
-  ingredient: TIngredient,
-  constructorList: TConstructorItem[]
-): TConstructorItem[] {
-  if (ingredient.type === 'bun') {
-    const fillings = constructorList.filter(
-      (constructorItem) => constructorItem.ingredient.type !== 'bun'
-    );
-
-    return [
-      { id: crypto.randomUUID(), ingredient },
-      ...fillings,
-      { id: crypto.randomUUID(), ingredient },
-    ];
-  }
-
-  const hasBun = constructorList.some(
-    (constructorItem) => constructorItem.ingredient.type === 'bun'
-  );
-  const newItem = { id: crypto.randomUUID(), ingredient };
-
-  if (!hasBun) {
-    return [...constructorList, newItem];
-  }
-
-  return [
-    ...constructorList.slice(0, constructorList.length - 1),
-    newItem,
-    constructorList[constructorList.length - 1],
-  ];
-}
-
-function removeItem(
-  id: string,
-  constructorList: TConstructorItem[]
-): TConstructorItem[] {
-  const item = constructorList.find((constructorItem) => constructorItem.id === id);
-
-  if (!item || item.ingredient.type === 'bun') {
-    return constructorList;
-  }
-
-  return constructorList.filter((constructorItem) => constructorItem.id !== id);
-}
 
 export default App;
