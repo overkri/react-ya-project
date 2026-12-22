@@ -1,22 +1,18 @@
 import { Counter, CurrencyIcon, Tab } from '@krgaa/react-developer-burger-ui-components';
 import { useRef, useState } from 'react';
 import { useDrag } from 'react-dnd';
-import { useDispatch, useSelector } from 'react-redux';
 
-import { addIngredient, selectIngredientCounts } from '@services/constructor/slice';
+import { useAppDispatch, useAppSelector } from '@hooks/redux';
+import { selectIngredientCounts } from '@services/constructor/slice';
 import { setSelectedIngredient } from '@services/ingredient-details/slice';
+import { selectIngredients } from '@services/ingredients/slice';
 import { INGREDIENT_DRAG_TYPE } from '@utils/dnd';
 
-import type { AppDispatch } from '@services/store';
 import type { TIngredientDragItem } from '@utils/dnd';
 import type { TIngredient, TIngredientType } from '@utils/types';
 import type { ReactElement } from 'react';
 
 import styles from './burger-ingredients.module.css';
-
-type TBurgerIngredientsProps = {
-  ingredients: TIngredient[];
-};
 
 type TIngredientGroup = {
   title: string;
@@ -24,7 +20,6 @@ type TIngredientGroup = {
 };
 
 type TIngredientGroupProps = {
-  ingredients: TIngredient[];
   groupName: TIngredientType;
   counts: Record<string, number>;
   onSelectIngredient: (ingredient: TIngredient) => void;
@@ -62,13 +57,17 @@ function IngredientCard({
     [ingredient]
   );
 
+  const setButtonRef = (node: HTMLButtonElement | null): void => {
+    dragRef(node);
+  };
+
   return (
     <li
       className={[styles.element, isDragging ? styles.element_dragging : ''].join(' ')}
     >
       <div className={styles.image_wrapper}>
         <button
-          ref={dragRef}
+          ref={setButtonRef}
           className={styles.image_button}
           type="button"
           onClick={() => onSelect(ingredient)}
@@ -90,11 +89,12 @@ function IngredientCard({
 }
 
 function IngredientGroup({
-  ingredients,
   groupName,
   counts,
   onSelectIngredient,
 }: Readonly<TIngredientGroupProps>): ReactElement {
+  const ingredients = useAppSelector(selectIngredients);
+
   return (
     <ul className={[styles.pair, styles.burger_ingredients].join(' ')}>
       {ingredients
@@ -111,11 +111,9 @@ function IngredientGroup({
   );
 }
 
-export const BurgerIngredients = ({
-  ingredients,
-}: TBurgerIngredientsProps): React.JSX.Element => {
-  const dispatch = useDispatch<AppDispatch>();
-  const counts = useSelector(selectIngredientCounts);
+export const BurgerIngredients = (): React.JSX.Element => {
+  const dispatch = useAppDispatch();
+  const counts = useAppSelector(selectIngredientCounts);
   const [activeTab, setActiveTab] = useState<TIngredientType>('bun');
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const headingRefs = useRef<
@@ -123,7 +121,6 @@ export const BurgerIngredients = ({
   >({});
 
   const handleSelectIngredient = (ingredient: TIngredient): void => {
-    dispatch(addIngredient(ingredient));
     dispatch(setSelectedIngredient(ingredient));
   };
 
@@ -207,7 +204,6 @@ export const BurgerIngredients = ({
               {group.title}
             </h2>
             <IngredientGroup
-              ingredients={ingredients}
               groupName={group.type}
               counts={counts}
               onSelectIngredient={handleSelectIngredient}

@@ -1,6 +1,5 @@
 import { Preloader } from '@krgaa/react-developer-burger-ui-components';
 import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 
 import { AppHeader } from '@components/app-header/app-header';
 import { BurgerConstructor } from '@components/burger-constructor/burger-constructor';
@@ -8,13 +7,13 @@ import { BurgerIngredients } from '@components/burger-ingredients/burger-ingredi
 import { IngredientDetails } from '@components/ingredient-details/ingredient-details';
 import { Modal } from '@components/modal/modal';
 import { OrderDetails } from '@components/order-details/order-details';
+import { useAppDispatch, useAppSelector } from '@hooks/redux';
 import {
   clearSelectedIngredient,
   selectSelectedIngredient,
 } from '@services/ingredient-details/slice';
 import { fetchIngredients } from '@services/ingredients/actions';
 import {
-  selectIngredients,
   selectIngredientsError,
   selectIngredientsLoading,
 } from '@services/ingredients/slice';
@@ -25,19 +24,16 @@ import {
   selectOrderNumber,
 } from '@services/order/slice';
 
-import type { AppDispatch } from '@services/store';
-
 import styles from './app.module.css';
 
 export const App = (): React.JSX.Element => {
-  const dispatch = useDispatch<AppDispatch>();
-  const ingredients = useSelector(selectIngredients);
-  const isLoading = useSelector(selectIngredientsLoading);
-  const ingredientsError = useSelector(selectIngredientsError);
-  const selectedIngredient = useSelector(selectSelectedIngredient);
-  const orderNumber = useSelector(selectOrderNumber);
-  const isOrderLoading = useSelector(selectOrderLoading);
-  const orderError = useSelector(selectOrderError);
+  const dispatch = useAppDispatch();
+  const isLoading = useAppSelector(selectIngredientsLoading);
+  const ingredientsError = useAppSelector(selectIngredientsError);
+  const selectedIngredient = useAppSelector(selectSelectedIngredient);
+  const orderNumber = useAppSelector(selectOrderNumber);
+  const isOrderLoading = useAppSelector(selectOrderLoading);
+  const orderError = useAppSelector(selectOrderError);
 
   useEffect(() => {
     void dispatch(fetchIngredients());
@@ -66,7 +62,7 @@ export const App = (): React.JSX.Element => {
           <p>{ingredientsError}</p>
         ) : (
           <>
-            <BurgerIngredients ingredients={ingredients} />
+            <BurgerIngredients />
             <BurgerConstructor />
           </>
         )}

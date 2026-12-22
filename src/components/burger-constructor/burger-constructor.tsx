@@ -5,8 +5,8 @@ import {
   DragIcon,
 } from '@krgaa/react-developer-burger-ui-components';
 import { useDrag, useDrop } from 'react-dnd';
-import { useDispatch, useSelector } from 'react-redux';
 
+import { useAppDispatch, useAppSelector } from '@hooks/redux';
 import {
   addIngredient,
   moveIngredient,
@@ -19,7 +19,6 @@ import { createOrder } from '@services/order/actions';
 import { selectOrderLoading, setOrderError } from '@services/order/slice';
 import { CONSTRUCTOR_INGREDIENT_DRAG_TYPE, INGREDIENT_DRAG_TYPE } from '@utils/dnd';
 
-import type { AppDispatch } from '@services/store';
 import type { TConstructorIngredientDragItem, TIngredientDragItem } from '@utils/dnd';
 import type { TConstructorItem, TIngredient } from '@utils/types';
 import type * as React from 'react';
@@ -37,7 +36,7 @@ type TConstructorIngredientProps = {
 };
 
 function BunSlot({ bun, position }: Readonly<TBunSlotProps>): React.JSX.Element {
-  const dispatch = useDispatch<AppDispatch>();
+  const dispatch = useAppDispatch();
   const [{ isOver, canDrop }, dropRef] = useDrop<
     TIngredientDragItem,
     void,
@@ -59,9 +58,12 @@ function BunSlot({ bun, position }: Readonly<TBunSlotProps>): React.JSX.Element 
     [dispatch]
   );
   const isDropActive = isOver && canDrop;
+  const setBunRef = (node: HTMLDivElement | null): void => {
+    dropRef(node);
+  };
 
   return (
-    <div ref={dropRef} className={styles.bun_slot}>
+    <div ref={setBunRef} className={styles.bun_slot}>
       {bun ? (
         <ConstructorElement
           type={position}
@@ -89,7 +91,7 @@ function ConstructorIngredient({
   item,
   index,
 }: Readonly<TConstructorIngredientProps>): React.JSX.Element {
-  const dispatch = useDispatch<AppDispatch>();
+  const dispatch = useAppDispatch();
   const [{ isDragging }, dragRef] = useDrag<
     TConstructorIngredientDragItem,
     void,
@@ -143,11 +145,11 @@ function ConstructorIngredient({
 }
 
 export const BurgerConstructor = (): React.JSX.Element => {
-  const dispatch = useDispatch<AppDispatch>();
-  const bun = useSelector(selectBun);
-  const fillings = useSelector(selectConstructorIngredients);
-  const totalPrice = useSelector(selectTotalPrice);
-  const isOrderLoading = useSelector(selectOrderLoading);
+  const dispatch = useAppDispatch();
+  const bun = useAppSelector(selectBun);
+  const fillings = useAppSelector(selectConstructorIngredients);
+  const totalPrice = useAppSelector(selectTotalPrice);
+  const isOrderLoading = useAppSelector(selectOrderLoading);
   const [{ isOver, canDrop }, fillingsDropRef] = useDrop<
     TIngredientDragItem,
     void,
@@ -169,6 +171,9 @@ export const BurgerConstructor = (): React.JSX.Element => {
     [dispatch]
   );
   const isFillingDropActive = isOver && canDrop;
+  const setFillingsRef = (node: HTMLUListElement | null): void => {
+    fillingsDropRef(node);
+  };
 
   const handleCreateOrder = (): void => {
     if (!bun) {
@@ -189,7 +194,7 @@ export const BurgerConstructor = (): React.JSX.Element => {
     <section className={styles.burger_constructor}>
       <BunSlot bun={bun} position="top" />
       <ul
-        ref={fillingsDropRef}
+        ref={setFillingsRef}
         className={[
           styles.fillings,
           isFillingDropActive ? styles.fillings_active : '',
